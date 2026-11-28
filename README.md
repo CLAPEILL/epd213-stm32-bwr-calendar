@@ -13,8 +13,8 @@
 
 | 部件 | 型号 / 说明 |
 |---|---|
-| 墨水屏 | 卖家标称 **2.2 寸 BWR 三色**，实际有效像素 **104×212**，24pin FPC，面板丝印 `SE2213JS0C2`。时序与 **IL0373 系**兼容（见下）。[购买链接](https://e.tb.cn/h.jLahOb9ouTXSCtY?tk=nrn76S6rrcN) |
-| 驱动板 | 随屏带的转接小板（68µH 升压电感 + 0.47Ω 采样电阻），3.3V 供电。另可配通用驱动板（[链接](https://e.tb.cn/h.jMCgHo33lQR60fK?tk=wylX6Si1pax)，商品名「墨水屏通用驱动板(有示例)」），本仓库不使用其示例代码 |
+| 墨水屏 | 卖家标称 **2.2 寸 BWR 三色**，实际有效像素 **104×212**，24pin FPC，面板丝印 `SE2213JS0C2`。时序与 **IL0373 系**兼容（见下）。买**裸屏**即可。[购买链接](https://e.tb.cn/h.jLahOb9ouTXSCtY?tk=nrn76S6rrcN) |
+| 驱动板 | **墨水屏通用驱动板 V1.4**（68µH 升压电感 + 0.47Ω 采样电阻，3.3V 供电）。[购买链接](https://e.tb.cn/h.jMCgHo33lQR60fK?tk=wylX6Si1pax)。随屏附带的价签原装板**不用**（无升压链路，排针按价签主板定） |
 | 主控 | **STM32F103C6** 最小系统板（俗称 Blue Pill）。注意标称 C8T6 的板子实际常是 **C6：32 KB Flash / 10 KB SRAM** |
 | 调试器 | ST-Link V2（克隆版即可），既是烧录器也是数据通路 |
 | 工具链 | `arm-none-eabi-gcc 13.2.1`（xPack）+ `OpenOCD 0.12` |
