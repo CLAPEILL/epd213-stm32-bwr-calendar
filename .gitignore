@@ -1,0 +1,26 @@
+# 项目/会话数据
+.workbuddy/
+_tmp_epd/
+
+# 构建产物
+firmware/fw.bin
+firmware/fw.elf
+firmware/fw.hex
+firmware/fw.map
+firmware/sim/card.ppm
+firmware/sim/card_ascii.txt
+
+# 工具链安装包（自行下载，见 README）
+tools/*.zip
+tools/xpack-*/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# 运行状态：含本机位置与公网 IP，不入库
+tools/config.json
+tools/loc_cache.json
+tools/upper/state.json
+tools/upper/ui.png
+tools/upper/preview_card*.png

@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>墨水屏日历 · 上位机</title>
+<style>
+  :root{
+    --bg:#efece4;
+    --card:#fbf9f4;
+    --ink:#17171b;
+    --muted:#837d6e;
+    --line:#ddd8cb;
+    --red:#b3312f;
+    --ok:#3f7d4f;
+    --warn:#a8761d;
+    --mono:ui-monospace,"SF Mono",Consolas,"Cascadia Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font:14px/1.5 "Inter",-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    min-height:100vh;
+    padding:22px 24px 18px;
+    display:flex;flex-direction:column;gap:16px;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- 顶栏 ---------- */
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .title{font-size:15px;font-weight:650;letter-spacing:.14em;text-transform:uppercase}
+  .sub{color:var(--muted);font-size:12px;letter-spacing:.02em}
+  .spacer{flex:1}
+  .pill{
+    display:inline-flex;align-items:center;gap:7px;
+    border:1px solid var(--line);background:var(--card);
+    padding:5px 11px;border-radius:999px;font-size:12px;color:var(--muted);
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(63,125,79,.13)}
+  .dot.bad{background:var(--red);box-shadow:0 0 0 3px rgba(179,49,47,.13)}
+  .clock{font:12px/1 var(--mono);color:var(--muted);letter-spacing:.04em}
+
+  /* ---------- 主区 ---------- */
+  main{display:grid;grid-template-columns:minmax(360px,1fr) auto;gap:18px;align-items:stretch}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:10px;
+    box-shadow:0 1px 2px rgba(23,23,27,.04),0 8px 24px -18px rgba(23,23,27,.35);
+  }
+
+  /* 左侧：今天的日历 */
+  .today{padding:20px 24px 18px;display:flex;flex-direction:column;gap:0}
+  .toprow{display:flex;align-items:baseline;gap:10px}
+  .ym{font-size:15px;letter-spacing:.02em;color:#3a3a40}
+  .loc{
+    margin-left:auto;display:inline-flex;align-items:center;gap:6px;
+    font-size:12px;color:var(--muted);letter-spacing:.04em;
+  }
+  .loc .pin{width:6px;height:6px;border-radius:50%;background:var(--red)}
+  .loc .tag{
+    font-size:10px;letter-spacing:.06em;color:#6b7a6c;
+    border:1px solid #cfd8cf;border-radius:3px;padding:1px 4px;
+  }
+  .loc .tag.manual{color:#8a6b3d;border-color:#ddcfb6}
+
+  .lochint{margin-top:6px;font:11px/1.5 var(--mono);color:var(--muted);letter-spacing:.02em}
+
+  .bigrow{display:flex;align-items:flex-end;gap:18px;margin-top:10px}
+  .daynum{
+    font:700 92px/.82 var(--mono);
+    letter-spacing:-.04em;font-variant-numeric:tabular-nums;
+  }
+  .wdaywrap{display:flex;flex-direction:column;gap:6px;padding-bottom:8px}
+  .wday{font-size:22px;font-weight:600;letter-spacing:.06em}
+  .wday.weekend{color:var(--red)}
+  .lunar{font-size:14px;color:#4a4a52;letter-spacing:.04em}
+
+  .rule{height:1px;background:var(--line);margin:16px 0 12px}
+
+  .meta{display:flex;gap:26px;flex-wrap:wrap}
+  .meta .item .k{font-size:10px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+  .meta .item .v{font:13.5px/1.5 var(--mono);font-variant-numeric:tabular-nums}
+
+  .setrow{display:flex;align-items:center;gap:9px;margin-top:16px;padding-top:14px;
+    border-top:1px dashed var(--line)}
+  .setrow label{font-size:12px;color:var(--muted);letter-spacing:.04em}
+  .setrow input[type=text]{
+    flex:1;min-width:0;max-width:220px;padding:8px 10px;border:1px solid var(--line);
+    border-radius:6px;background:#fff;font:13px/1.2 inherit;color:var(--ink);
+  }
+  .setrow input[type=text]:focus{outline:none;border-color:var(--ink)}
+
+  /* 月历网格：给"今天是哪一天"一个上下文 */
+  .month{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+  .mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px 4px}
+  .mgrid .h{font-size:10px;letter-spacing:.1em;color:var(--muted);text-align:center;padding-bottom:2px}
+  .mgrid .h.wk{color:#b08a84}
+  .mgrid .d{
+    font:12.5px/1 var(--mono);text-align:center;padding:5px 0;border-radius:4px;
+    color:#3a3a40;font-variant-numeric:tabular-nums;
+  }
+  .mgrid .d.out{color:#cfc9ba}
+  .mgrid .d.wk{color:#a8544f}
+  .mgrid .d.today{background:var(--ink);color:#f7f5ef;font-weight:700}
+
+  /* 右侧：屏预览 */
+  .screenwrap{padding:18px 20px 16px;display:flex;flex-direction:column;gap:16px;
+    align-items:center;justify-content:center}
+  .device{
+    position:relative;padding:13px;border-radius:6px;
+    background:linear-gradient(160deg,#e8e4d9,#ddd8ca);
+    border:1px solid #cfc9b8;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 22px -16px rgba(0,0,0,.5);
+  }
+  .stage{
+    position:relative;width:424px;height:208px;
+    background:#f6f6f0;overflow:hidden;border-radius:2px;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),inset 0 2px 8px rgba(0,0,0,.07);
+  }
+  .stage img{
+    position:absolute;left:50%;top:50%;
+    width:208px;height:424px;
+    transform:translate(-50%,-50%) rotate(-90deg);
+    image-rendering:pixelated;
+    opacity:0;transition:opacity .18s ease;
+  }
+  .stage img.on{opacity:1}
+  .stage .empty{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:var(--muted);font-size:12px;letter-spacing:.06em;
+  }
+  .caption{font-size:11px;color:var(--muted);letter-spacing:.05em;text-align:center}
+
+  .hwstats{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;width:100%}
+  .hwstats .s{text-align:center;min-width:64px}
+  .hwstats .k{font-size:9.5px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+  .hwstats .v{font:600 15px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+
+  /* ---------- 控制条 ---------- */
+  .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:13px 18px}
+  button{
+    font:600 12.5px/1 inherit;letter-spacing:.03em;
+    padding:10px 16px;border-radius:7px;cursor:pointer;
+    border:1px solid var(--ink);background:var(--ink);color:#f7f5ef;
+    transition:transform .08s ease,opacity .15s ease;
+  }
+  button:hover{opacity:.88}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+  button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+  button.ghost:hover{border-color:var(--ink)}
+
+  .switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
+  .switch input{display:none}
+  .track{
+    width:38px;height:21px;border-radius:999px;background:#d5d0c2;
+    position:relative;transition:background .18s ease;flex:none;
+  }
+  .track::after{
+    content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s cubic-bezier(.4,1.4,.5,1);
+  }
+  .switch input:checked + .track{background:var(--ink)}
+  .switch input:checked + .track::after{transform:translateX(17px)}
+  .switch .lbl{font-size:12.5px;color:#3a3a40}
+  .sep{width:1px;height:24px;background:var(--line)}
+  .attime{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted)}
+  .attime input{
+    width:74px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;
+    background:#fff;font:12.5px var(--mono);color:var(--ink);text-align:center;
+  }
+  .attime input:focus{outline:none;border-color:var(--ink)}
+  .nextinfo{margin-left:auto;font:12px/1.3 var(--mono);color:var(--muted)}
+
+  /* ---------- 日志 ---------- */
+  .logbox{padding:12px 18px 13px;max-height:172px;overflow:auto}
+  .logline{font-family:var(--mono);font-size:11.5px;line-height:1.55;color:#4a4a52;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+  .logline:last-child{margin-bottom:0}
+  .logline .t{color:#a9a396;margin-right:9px}
+  .logline.lvl-ok{color:var(--ok)}
+  .logline.lvl-warn{color:var(--warn)}
+  .logline.lvl-error{color:var(--red)}
+  .logtitle{
+    font-size:10px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;
+    padding:0 18px;margin-bottom:-4px;
+  }
+  .empty{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="title">E-Paper Calendar</div>
+    <div class="sub" id="devname">正在计算今天的日期…</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="pill"><span class="dot" id="dot"></span><span id="linktext">ST-Link</span></div>
+  <div class="clock" id="clock">--:--:--</div>
+</header>
+
+<main>
+  <!-- 左：今天的日历 -->
+  <section class="card today">
+    <div class="toprow">
+      <div class="ym" id="ym">—</div>
+      <div class="loc"><span class="pin"></span><span id="loc">—</span><span class="tag" id="locTag">自动</span></div>
+    </div>
+
+    <div class="bigrow">
+      <div class="daynum" id="daynum">—</div>
+      <div class="wdaywrap">
+        <div class="wday" id="wday">—</div>
+        <div class="lunar" id="lunar">—</div>
+      </div>
+    </div>
+
+    <div class="rule"></div>
+
+    <div class="meta">
+      <div class="item"><div class="k">干支 · 生肖</div><div class="v" id="mGz">—</div></div>
+      <div class="item"><div class="k">本年进度</div><div class="v" id="mDoy">—</div></div>
+      <div class="item"><div class="k">上次刷屏</div><div class="v" id="mLast">—</div></div>
+    </div>
+
+    <div class="setrow">
+      <label for="inLoc">位置</label>
+      <input type="text" id="inLoc" maxlength="6" placeholder="留空 = 自动读取当前位置"
+             title="留空就自动读取你所在的城市；填字则用手填的名字覆盖">
+      <button class="ghost" id="btnAuto" title="忽略缓存，重新读取当前位置">重新读取</button>
+      <button class="ghost" id="btnLoc">保存</button>
+    </div>
+    <div class="lochint" id="locHint">—</div>
+
+    <div class="month">
+      <div class="mgrid" id="mgrid"></div>
+    </div>
+  </section>
+
+  <!-- 右：屏预览 -->
+  <section class="card screenwrap">
+    <div class="device">
+      <div class="stage">
+        <img id="prev" alt="墨水屏预览">
+        <div class="empty" id="prevEmpty">等待渲染…</div>
+      </div>
+    </div>
+    <div class="caption">212 × 104 · 屏横放，FPC 在右侧</div>
+
+    <div class="hwstats">
+      <div class="s"><div class="k">画屏次数</div><div class="v" id="hDraws">—</div></div>
+      <div class="s"><div class="k">刷新耗时</div><div class="v" id="hRef">—</div></div>
+      <div class="s"><div class="k">阶段</div><div class="v" id="hStage">—</div></div>
+    </div>
+  </section>
+</main>
+
+<!-- 控制条 -->
+<section class="card bar">
+  <button id="btnPush">立即刷新到屏</button>
+  <div class="sep"></div>
+  <label class="switch">
+    <input type="checkbox" id="cbDaily">
+    <span class="track"></span>
+    <span class="lbl">每天自动刷新</span>
+  </label>
+  <div class="attime">时间 <input id="inAt" type="text" value="00:05" maxlength="5"></div>
+  <div class="nextinfo" id="nextinfo">—</div>
+</section>
+
+<!-- 日志 -->
+<div class="logtitle">运行日志</div>
+<section class="card logbox" id="logs"></section>
+
+<script>
+const $ = id => document.getElementById(id);
+let lastVer = -1, busy = false;
+
+function fmtTime(ts){
+  const d = new Date(ts * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function fmtDay(ts){
+  const d = new Date(ts * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return (d.getMonth()+1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function setText(id, v){ const e = $(id); if (e && e.textContent !== String(v)) e.textContent = v; }
+
+/* 月历网格：让"今天"有个上下文（周一为每周第一天） */
+let monthFor = "";
+function buildMonth(dateStr){
+  if (!dateStr || monthFor === dateStr) return;
+  monthFor = dateStr;
+  const d = new Date(dateStr + 'T00:00:00');
+  const y = d.getFullYear(), m = d.getMonth();
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7;      // 周一=0
+  const days = new Date(y, m + 1, 0).getDate();
+  const prevDays = new Date(y, m, 0).getDate();
+  const cells = ['一', '二', '三', '四', '五', '六', '日']
+    .map((h, i) => `<div class="h${i >= 5 ? ' wk' : ''}">${h}</div>`);
+
+  for (let i = lead; i > 0; i--) cells.push(`<div class="d out">${prevDays - i + 1}</div>`);
+  for (let day = 1; day <= days; day++) {
+    const wd = (lead + day - 1) % 7;
+    const cls = ['d'];
+    if (wd >= 5) cls.push('wk');
+    if (day === d.getDate()) cls.push('today');
+    cells.push(`<div class="${cls.join(' ')}">${day}</div>`);
+  }
+  while (cells.length % 7 !== 0) cells.push(`<div class="d out">${cells.length % 7}</div>`);
+  $('mgrid').innerHTML = cells.join('');
+}
+
+function render(s){
+  const f = s.fields || {};
+  const weekend = !!(s.flags & 1);
+
+  setText('ym', (f.year || '') + (f.month ? ' · ' + f.month : ''));
+  setText('loc', f.loc || '未设置');
+  setText('daynum', f.day || '—');
+  setText('wday', f.wday || '—');
+  setText('lunar', f.lunar || '—');
+  setText('mGz', f.gz || '—');
+  setText('mDoy', f.doy || '—');
+  buildMonth(s.date);
+
+  const w = $('wday');
+  w.className = 'wday' + (weekend ? ' weekend' : '');
+
+  const p = s.push || {};
+  setText('mLast', p.last ? fmtDay(p.last) : '—');
+  setText('hDraws', p.draws == null ? '—' : p.draws);
+  setText('hRef', p.ref_ms == null ? '—' : (p.ref_ms / 1000).toFixed(1) + ' s');
+  setText('hStage', p.stage == null ? '—' : p.stage);
+
+  setText('devname', (f.year || '') + ' · ' + (f.month || '') + ' '
+        + (f.day ? f.day + ' 日  ' : '') + (f.wday || '')
+        + (f.lunar ? '  ·  ' + f.lunar : ''));
+
+  // 设置项
+  const st = s.settings || {};
+  const cb = $('cbDaily');
+  if (cb.checked !== !!st.daily) cb.checked = !!st.daily;
+  if (document.activeElement !== $('inAt')) $('inAt').value = st.at || '00:05';
+
+  // 位置：自动读取 or 手填覆盖
+  const auto = st.loc_auto !== false;
+  const tag = $('locTag');
+  tag.textContent = auto ? '自动' : '手填';
+  tag.className = 'tag' + (auto ? '' : ' manual');
+
+  const L = s.loc || {};
+  const inLoc = $('inLoc');
+  if (document.activeElement !== inLoc) inLoc.value = auto ? '' : (st.location || '');
+  inLoc.placeholder = auto ? `自动：${L.city || '读取中…'}（留空即自动）` : '手填城市名，最多 6 字';
+
+  let hint;
+  if (auto) {
+    hint = L.ok
+      ? `自动定位 ${L.prov ? L.prov + '·' : ''}${L.city}   IP ${L.ip || '?'}   ${L.source}   ${L.ts ? fmtDay(L.ts) : ''}${L.cached ? '（缓存）' : ''}`
+      : `自动定位失败，沿用「${L.city || '北京'}」：${(L.err || '').slice(0, 56)}`;
+  } else {
+    hint = '手填覆盖 · 清空输入框点保存即回到自动';
+  }
+  if (f._loc_note) hint += '　⚠ ' + f._loc_note;
+  setText('locHint', hint);
+
+  if (s.next_run) setText('nextinfo', '下次自动刷新 ' + fmtDay(s.next_run));
+  else setText('nextinfo', '每日自动刷新未开启');
+
+  // 预览图：只在版本变化时换 src，避免闪烁
+  const img = $('prev');
+  if (s.has_preview && s.ver !== lastVer){
+    lastVer = s.ver;
+    const im = new Image();
+    im.onload = () => { img.src = im.src; img.classList.add('on'); $('prevEmpty').style.display = 'none'; };
+    im.src = '/preview.png?v=' + s.ver;
+  }
+
+  // 推送中
+  busy = !!p.busy;
+  $('btnPush').disabled = busy;
+  $('btnPush').textContent = busy ? '屏刷新中…' : '立即刷新到屏';
+  setText('linktext', busy ? '刷新中…' : 'ST-Link 就绪');
+
+  // 日志
+  const box = $('logs');
+  const logs = (s.log || []).slice(-14);
+  const html = logs.map(l =>
+    `<div class="logline lvl-${l.level}"><span class="t">${fmtTime(l.t)}</span>${escapeHtml(l.msg)}</div>`
+  ).join('');
+  if (box.dataset.h === String(logs.length) + html.length) return;
+  box.dataset.h = String(logs.length) + html.length;
+  box.innerHTML = html || '<div class="empty">还没有日志</div>';
+  box.scrollTop = box.scrollHeight;
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+async function tick(){
+  try{
+    const r = await fetch('/api/state', {cache:'no-store'});
+    const s = await r.json();
+    render(s);
+    $('dot').className = 'dot';
+    setText('clock', fmtTime(s.ts || Date.now()/1000));
+  }catch(e){
+    $('dot').className = 'dot bad';
+    setText('linktext', '连接断开');
+  }
+}
+
+async function post(url, body){
+  return fetch(url, {method:'POST', headers:{'Content-Type':'application/json'},
+                     body: JSON.stringify(body || {})});
+}
+
+$('btnPush').onclick = async () => {
+  $('btnPush').disabled = true;
+  await post('/api/push', {reason: '手动'});
+  tick();
+};
+
+$('btnLoc').onclick = async () => {
+  await post('/api/settings', {location: $('inLoc').value.trim()});
+  tick();
+};
+$('inLoc').onkeydown = e => { if (e.key === 'Enter') $('btnLoc').click(); };
+
+$('btnAuto').onclick = async () => {
+  const b = $('btnAuto');
+  b.disabled = true; b.textContent = '读取中…';
+  try{
+    const r = await post('/api/locate', {force: true});
+    const j = await r.json();
+    if (!j.ok) setText('locHint', j.msg || '定位失败');
+  }catch(e){
+    setText('locHint', '定位请求失败：' + e.message);
+  }finally{
+    b.disabled = false; b.textContent = '重新读取';
+    tick();
+  }
+};
+
+$('cbDaily').onchange = async (e) => {
+  await post('/api/settings', {daily: e.target.checked, at: $('inAt').value});
+  tick();
+};
+
+$('inAt').onchange = async () => {
+  await post('/api/settings', {daily: $('cbDaily').checked, at: $('inAt').value});
+  tick();
+};
+
+tick();
+setInterval(tick, 1500);
+</script>
+</body>
+</html>
